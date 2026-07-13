@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bounty Architect Ultimate</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="index.css">
+</head>
+<body class="flex flex-col h-screen bg-[#05050a]">
+
+    <!-- Топ бар -->
+    <header class="glass-panel mx-2 mt-2 mb-0 py-3 px-6 shrink-0 flex justify-between items-center border-b-0 rounded-b-none">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#b026ff] to-[#00f3ff] flex items-center justify-center shadow-lg">
+                <i class="fas fa-window-restore text-white text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-black text-white tracking-wider uppercase">Bounty Architect Ultimate</h1>
+                <div class="text-[10px] text-[#00f3ff] font-mono mt-0.5">
+                    <span><i class="fas fa-satellite-dish"></i> 1:1 Live DevTools Injection Engine</span>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 bg-black/50 border border-cyan-500/30 rounded-lg px-3 py-1.5">
+            <label class="text-[11px] font-bold text-cyan-400 font-mono mr-2">АКТИВНАЯ ВКЛАДКА:</label>
+            <select id="cdp-target-selector" class="bg-transparent text-white text-xs font-mono outline-none max-w-xs" onchange="window.app.loadSelectedDevTools()">
+                <option value="">Поиск активных страниц...</option>
+            </select>
+            <button onclick="window.app.scanTargets()" class="text-cyan-400 hover:text-white ml-2 text-xs" title="Обновить список вкладок"><i class="fas fa-sync-alt"></i></button>
+        </div>
+    </header>
+
+    <!-- Переключатели -->
+    <div class="flex border-b border-[#38bdf833] px-4 pt-3 shrink-0 bg-[#020202] mx-2 border-x">
+        <button id="tab-btn-matrix" onclick="window.app.switchMainTab('matrix')" class="tab-btn active"><i class="fas fa-project-diagram"></i> AST Матрица</button>
+        <button id="tab-btn-cdp-monitor" onclick="window.app.switchMainTab('cdp-monitor')" class="tab-btn border-b-2 border-cyan-400 text-cyan-400 font-bold"><i class="fas fa-window-restore text-cyan-400"></i> 1:1 Оригинальный DevTools (Network/Sources/Memory)</button>
+    </div>
+
+    <!-- Контент -->
+    <div class="flex flex-grow w-full overflow-hidden px-2 pb-2 gap-2 pt-2">
+        <main id="view-matrix" class="glass-panel flex-grow flex flex-col p-6 overflow-y-auto">
+            <div class="bg-black/50 p-4 rounded-lg border border-white/5 text-gray-400 text-xs font-mono">
+                // Слой AST Матрицы готов к параллельному анализу.
+            </div>
+        </main>
+
+        <!-- ПОЛНОЭКРАННЫЙ СТРИМ ОРИГИНАЛЬНОГО ИНТЕРФЕЙСА ДЕВТУЛС -->
+        <main id="view-cdp-monitor" class="glass-panel flex-grow hidden flex-col overflow-hidden h-full">
+            <div class="flex-grow w-full h-full bg-[#202124] relative">
+                <iframe id="cdp-native-frontend-frame" src="about:blank" class="w-full h-full border-none absolute inset-0 bg-[#202124]"></iframe>
+                <div id="cdp-loading-overlay" class="absolute inset-0 bg-[#202124] flex flex-col justify-center items-center text-gray-400 gap-3">
+                    <i class="fas fa-circle-notch animate-spin text-3xl text-cyan-400"></i>
+                    <span class="text-xs font-mono">Выберите цель или целевую вкладку в верхнем меню для вывода меню девтулс...</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
