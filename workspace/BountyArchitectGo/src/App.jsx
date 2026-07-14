@@ -93,7 +93,8 @@ export default function App() {
     }
   };
 
-  const observations = events.filter(e => e.type !== 'heap-graph');
+  const burpEvents = events.filter(e => e.source === 'burp');
+  const observations = events.filter(e => e.type !== 'heap-graph' && e.source !== 'burp');
   const heapGraphs = events.filter(e => e.type === 'heap-graph');
 
   return (
@@ -131,7 +132,7 @@ export default function App() {
             </div>
           </div>
 
-          <div style={{ height: '30%', backgroundColor: '#0d0e1a', border: '1px solid #2d3748', borderRadius: '4px', padding: '8px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ height: '22%', backgroundColor: '#0d0e1a', border: '1px solid #2d3748', borderRadius: '4px', padding: '8px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#10b981', marginBottom: '4px', borderBottom: '1px solid #2d3748', paddingBottom: '2px' }}>🌐 CDP LIVE OBSERVATIONS (TRAFFIC)</div>
             <div style={{ flexGrow: 1, backgroundColor: '#000', borderRadius: '4px', padding: '4px', overflowY: 'auto', fontSize: '10px' }}>
               {observations.length === 0 && <div style={{ color: '#475569' }}>// Ожидание трафика цели...</div>}
@@ -143,7 +144,21 @@ export default function App() {
             </div>
           </div>
 
-          <div style={{ height: '40%', backgroundColor: '#0d0e1a', border: '1px solid #2d3748', borderRadius: '4px', padding: '8px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ height: '18%', backgroundColor: '#0d0e1a', border: '1px solid #7c2d12', borderRadius: '4px', padding: '8px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#fb923c', marginBottom: '4px', borderBottom: '1px solid #2d3748', paddingBottom: '2px' }}>🧪 BURP SUITE OBSERVATIONS</div>
+            <div style={{ flexGrow: 1, backgroundColor: '#000', borderRadius: '4px', padding: '4px', overflowY: 'auto', fontSize: '10px' }}>
+              {burpEvents.length === 0 && <div style={{ color: '#475569' }}>// Ждем webhook /api/burp/events или импорт /api/burp/import...</div>}
+              {burpEvents.map((e, i) => (
+                <div key={i} style={{ marginBottom: '4px', color: '#fb923c', borderBottom: '1px solid #1a202c', paddingBottom: '3px', wordBreak: 'break-all' }}>
+                  [{e?.type?.toUpperCase()}] <span style={{ color: '#fff' }}>{e?.payload?.method} {e?.payload?.status || ''} {e?.payload?.url}</span>
+                  {e?.payload?.issue_severity && <div style={{ color: '#f43f5e', fontSize: '9px' }}>severity={e.payload.issue_severity} confidence={e.payload.issue_confidence}</div>}
+                  <div style={{ color: '#64748b', fontSize: '8px' }}>corr={e?.payload?.correlation_key}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ height: '30%', backgroundColor: '#0d0e1a', border: '1px solid #2d3748', borderRadius: '4px', padding: '8px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#c084fc', marginBottom: '4px', borderBottom: '1px solid #2d3748', paddingBottom: '2px' }}>🔬 GRAPH OBJECT ANALYSIS (RETAINER TREE)</div>
             <div style={{ flexGrow: 1, backgroundColor: '#000', borderRadius: '4px', padding: '4px', overflowY: 'auto', fontSize: '10px' }}>
               {heapGraphs.length === 0 && <div style={{ color: '#475569' }}>// Снимки кучи отсутствуют. Нажмите SNAPSHOT (LIVE) или ПАРСИТЬ C++</div>}
