@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gorilla/websocket"
 )
 
 type DIPEvent struct {
@@ -26,16 +28,92 @@ type DIPEvent struct {
 }
 
 type ActionItem struct {
-	ID        string `json:"id"`
-	Intent    string `json:"intent"`
-	CdpMethod string `json:"cdp_method"`
-	Params    string `json:"params"`
-	Status    string `json:"status"`
+	ID        string          `json:"id"`
+	Intent    string          `json:"intent"`
+	CdpMethod string          `json:"cdp_method"`
+	Params    json.RawMessage `json:"params"`
+	Status    string          `json:"status"`
+	Response  json.RawMessage `json:"response,omitempty"`
+	Error     string          `json:"error,omitempty"`
+	TS        int64           `json:"ts,omitempty"`
 }
 
 type ActiveTarget struct {
 	URL   string `json:"url"`
 	WSUrl string `json:"wsUrl"`
+}
+
+var allowedCDPMethods = map[string]bool{
+	"Runtime.evaluate":              true,
+	"DOM.getDocument":               true,
+	"Network.getResponseBody":       true,
+	"Page.captureScreenshot":        true,
+	"HeapProfiler.takeHeapSnapshot": true,
+}
+
+type cdpResponse struct {
+	ID     int64           `json:"id"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  json.RawMessage `json:"error,omitempty"`
+}
+
+func executeCDP(method string, params json.RawMessage) (json.RawMessage, error) {
+	if !allowedCDPMethods[method] {
+		return nil, fmt.Errorf("CDP method %q is not allowed", method)
+	}
+
+	activeTargetMutex.RLock()
+	wsURL := activeTarget.WSUrl
+	activeTargetMutex.RUnlock()
+	if wsURL == "" {
+		return nil, fmt.Errorf("active CDP target is not selected")
+	}
+
+	if len(params) == 0 || strings.TrimSpace(string(params)) == "" || string(params) == "null" {
+		params = json.RawMessage(`{}`)
+	}
+	if !json.Valid(params) {
+		return nil, fmt.Errorf("invalid CDP params JSON")
+	}
+
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("connect CDP websocket: %w", err)
+	}
+	defer conn.Close()
+
+	deadline := time.Now().Add(15 * time.Second)
+	_ = conn.SetWriteDeadline(deadline)
+	_ = conn.SetReadDeadline(deadline)
+
+	const rpcID int64 = 1
+	frame := map[string]interface{}{
+		"id":     rpcID,
+		"method": method,
+		"params": params,
+	}
+	if err := conn.WriteJSON(frame); err != nil {
+		return nil, fmt.Errorf("send CDP command: %w", err)
+	}
+
+	for {
+		_, data, err := conn.ReadMessage()
+		if err != nil {
+			return nil, fmt.Errorf("read CDP response: %w", err)
+		}
+
+		var response cdpResponse
+		if err := json.Unmarshal(data, &response); err != nil {
+			return nil, fmt.Errorf("decode CDP response: %w", err)
+		}
+		if response.ID != rpcID {
+			continue
+		}
+		if len(response.Error) > 0 {
+			return data, fmt.Errorf("CDP error: %s", string(response.Error))
+		}
+		return data, nil
+	}
 }
 
 var (
@@ -507,21 +585,57 @@ func handleActionApprove(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.URL.Query().Get("id")
 	actionType := r.URL.Query().Get("type")
+
 	mu.Lock()
-	defer mu.Unlock()
+	queueIndex := -1
+	var action ActionItem
 	for i, item := range actionsQueue {
 		if item.ID == id {
-			if actionType == "approve" {
-				actionsQueue[i].Status = "approved"
-				actionsLog = append(actionsLog, actionsQueue[i])
-			} else {
-				actionsQueue[i].Status = "rejected"
-			}
-			actionsQueue = append(actionsQueue[:i], actionsQueue[i+1:]...)
+			queueIndex = i
+			action = item
 			break
 		}
 	}
-	fmt.Fprintf(w, `{"success": true}`)
+	if queueIndex == -1 {
+		mu.Unlock()
+		http.Error(w, `{"error": "action not found"}`, http.StatusNotFound)
+		return
+	}
+	mu.Unlock()
+
+	if actionType == "approve" {
+		response, err := executeCDP(action.CdpMethod, action.Params)
+		action.Response = response
+		action.TS = time.Now().Unix()
+		if err != nil {
+			action.Status = "failed"
+			action.Error = err.Error()
+		} else {
+			action.Status = "executed"
+		}
+	} else {
+		action.Status = "rejected"
+		action.TS = time.Now().Unix()
+	}
+
+	mu.Lock()
+	if queueIndex < len(actionsQueue) && actionsQueue[queueIndex].ID == id {
+		actionsQueue = append(actionsQueue[:queueIndex], actionsQueue[queueIndex+1:]...)
+	} else {
+		for i, item := range actionsQueue {
+			if item.ID == id {
+				actionsQueue = append(actionsQueue[:i], actionsQueue[i+1:]...)
+				break
+			}
+		}
+	}
+	if actionType == "approve" {
+		actionsLog = append(actionsLog, action)
+	}
+	mu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "status": action.Status, "error": action.Error})
 }
 
 func handleActionsLog(w http.ResponseWriter, r *http.Request) {
