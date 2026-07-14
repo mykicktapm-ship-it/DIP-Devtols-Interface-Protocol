@@ -1,0 +1,1 @@
+cmd_Release/heap_analyzer.node := ln -f "Release/obj.target/heap_analyzer.node" "Release/heap_analyzer.node" 2>/dev/null || (rm -rf "Release/heap_analyzer.node" && cp -af "Release/obj.target/heap_analyzer.node" "Release/heap_analyzer.node")

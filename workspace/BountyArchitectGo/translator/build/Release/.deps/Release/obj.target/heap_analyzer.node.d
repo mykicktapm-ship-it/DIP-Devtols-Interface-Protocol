@@ -1,0 +1,1 @@
+cmd_Release/obj.target/heap_analyzer.node := g++ -o Release/obj.target/heap_analyzer.node -shared -pthread -rdynamic -m64  -Wl,-soname=heap_analyzer.node -Wl,--start-group Release/obj.target/heap_analyzer/src/analyzer.o Release/obj.target/node_modules/node-addon-api/nothing.a -Wl,--end-group 
